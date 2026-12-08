@@ -2,10 +2,11 @@
 
 import { useCallback, useMemo, useState } from "react";
 
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Sparkles } from "lucide-react";
 
 import { EmployeeList } from "@/components/manager/EmployeeList";
 import { EmployeeListSkeleton } from "@/components/manager/EmployeeListSkeleton";
+import { HrChatSheet } from "@/components/manager/HrChatSheet";
 import { MonthPicker } from "@/components/manager/MonthPicker";
 import { ReviewDialog } from "@/components/manager/ReviewDialog";
 import { ReviewProgress } from "@/components/manager/ReviewProgress";
@@ -30,6 +31,7 @@ export default function ManagerPage() {
   const [selectedMonth, setSelectedMonth] = useState(() => currentMonth());
   const [showPendingOnly, setShowPendingOnly] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
   const loadMonthReviews = useCallback(
     () => getReviewsForMonth(selectedMonth),
@@ -129,6 +131,22 @@ export default function ManagerPage() {
           onSaved={handleSaved}
         />
       ) : null}
+
+      <Button
+        variant="secondary"
+        onClick={() => setIsChatOpen(true)}
+        className="fixed bottom-5 right-4 z-30 rounded-full border-brand/30 bg-surface px-4 shadow-2xl shadow-black/50 hover:border-brand/60 md:bottom-6 md:right-6"
+      >
+        <Sparkles className="size-4 text-brand" aria-hidden="true" />
+        <span>Ask</span>
+      </Button>
+
+      <HrChatSheet
+        open={isChatOpen}
+        onOpenChange={setIsChatOpen}
+        employees={employees}
+        month={selectedMonth}
+      />
     </div>
   );
 }

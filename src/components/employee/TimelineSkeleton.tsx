@@ -19,6 +19,14 @@ export function TimelineSkeleton() {
             <Skeleton className="h-4 w-full" />
           </div>
         </Card>
+        <Card className="space-y-3 border-brand/20">
+          <Skeleton className="h-4 w-32" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+        </Card>
       </aside>
 
       <section className="space-y-3 md:col-start-1 md:row-start-1">

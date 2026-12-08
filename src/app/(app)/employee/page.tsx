@@ -7,6 +7,7 @@ import { AlertCircle, ClipboardList } from "lucide-react";
 import { ReviewTimeline } from "@/components/employee/ReviewTimeline";
 import { SummaryCard } from "@/components/employee/SummaryCard";
 import { TimelineSkeleton } from "@/components/employee/TimelineSkeleton";
+import { TrendSummaryCard } from "@/components/employee/TrendSummaryCard";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useLoad } from "@/hooks/useLoad";
@@ -57,6 +58,13 @@ export default function EmployeePage() {
         <div className="grid grid-cols-1 gap-6 animate-fade-in md:grid-cols-[1fr_20rem] md:items-start">
           <aside className="space-y-4 md:sticky md:top-20 md:col-start-2 md:row-start-1">
             <SummaryCard latestReview={latestReview} />
+            {user ? (
+              <TrendSummaryCard
+                employeeId={user.id}
+                employeeName={user.name}
+                reviews={reviews}
+              />
+            ) : null}
           </aside>
 
           <section className="space-y-3 md:col-start-1 md:row-start-1">
