@@ -1,12 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { bounce, soft } from "@/lib/motion";
 
 type Props = {
@@ -17,20 +17,6 @@ type Props = {
   children: ReactNode;
 };
 
-function subscribeDesktop(callback: () => void): () => void {
-  const mql = window.matchMedia("(min-width: 768px)");
-  mql.addEventListener("change", callback);
-  return () => mql.removeEventListener("change", callback);
-}
-
-function getDesktopSnapshot(): boolean {
-  return window.matchMedia("(min-width: 768px)").matches;
-}
-
-function getDesktopServerSnapshot(): boolean {
-  return true;
-}
-
 export function Dialog({
   open,
   onOpenChange,
@@ -38,11 +24,7 @@ export function Dialog({
   description,
   children,
 }: Props) {
-  const isDesktop = useSyncExternalStore(
-    subscribeDesktop,
-    getDesktopSnapshot,
-    getDesktopServerSnapshot,
-  );
+  const isDesktop = useIsDesktop();
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

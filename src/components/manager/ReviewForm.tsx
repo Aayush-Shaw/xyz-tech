@@ -3,10 +3,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-import { AlertTriangle, Sparkles } from "lucide-react";
-
+import { ConsistencyWarning } from "@/components/manager/ConsistencyWarning";
 import { FeedbackCoachPanel } from "@/components/manager/FeedbackCoachPanel";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ScoreSelector } from "@/components/ui/ScoreSelector";
 import { Textarea } from "@/components/ui/Textarea";
@@ -23,12 +21,15 @@ type Props = {
   onSaved: (employeeName: string) => void;
 };
 
-type FieldErrors = {
-  outputQuality?: string;
-  attendance?: string;
-  teamwork?: string;
-  comment?: string;
-};
+type ScoreField = "outputQuality" | "attendance" | "teamwork";
+type ScoresState = Record<ScoreField, Score | null>;
+type FieldErrors = Partial<Record<ScoreField | "comment", string>>;
+
+const SCORE_DIMENSIONS: Array<{ key: ScoreField; label: string }> = [
+  { key: "outputQuality", label: "Output quality" },
+  { key: "attendance", label: "Attendance" },
+  { key: "teamwork", label: "Teamwork" },
+];
 
 export function ReviewForm({
   employee,
@@ -37,9 +38,11 @@ export function ReviewForm({
   onCancel,
   onSaved,
 }: Props) {
-  const [outputQuality, setOutputQuality] = useState<Score | null>(null);
-  const [attendance, setAttendance] = useState<Score | null>(null);
-  const [teamwork, setTeamwork] = useState<Score | null>(null);
+  const [scores, setScores] = useState<ScoresState>({
+    outputQuality: null,
+    attendance: null,
+    teamwork: null,
+  });
   const [comment, setComment] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [consistencyWarning, setConsistencyWarning] = useState<string | null>(null);
@@ -47,9 +50,9 @@ export function ReviewForm({
   const [isSaving, setIsSaving] = useState(false);
 
   async function saveValidatedReview(
-    oq: Score,
-    att: Score,
-    tw: Score,
+    outputQuality: Score,
+    attendance: Score,
+    teamwork: Score,
     trimmedComment: string,
   ) {
     setIsSaving(true);
@@ -60,9 +63,9 @@ export function ReviewForm({
         employeeId: employee.id,
         managerId,
         reviewMonth: month,
-        outputQuality: oq,
-        attendance: att,
-        teamwork: tw,
+        outputQuality,
+        attendance,
+        teamwork,
         comment: trimmedComment,
       });
       onSaved(employee.name);
@@ -83,20 +86,20 @@ export function ReviewForm({
     const trimmedComment = comment.trim();
     const errors: FieldErrors = {};
 
-    if (outputQuality === null) errors.outputQuality = "Select a score from 1 to 5.";
-    if (attendance === null) errors.attendance = "Select a score from 1 to 5.";
-    if (teamwork === null) errors.teamwork = "Select a score from 1 to 5.";
+    for (const dim of SCORE_DIMENSIONS) {
+      if (scores[dim.key] === null) {
+        errors[dim.key] = "Select a score from 1 to 5.";
+      }
+    }
     if (trimmedComment.length < 10) {
       errors.comment = "Write at least 10 characters.";
     } else if (trimmedComment.length > 500) {
       errors.comment = "Keep comment within 500 characters.";
     }
 
+    const { outputQuality, attendance, teamwork } = scores;
     if (
-      errors.outputQuality ||
-      errors.attendance ||
-      errors.teamwork ||
-      errors.comment ||
+      Object.keys(errors).length > 0 ||
       outputQuality === null ||
       attendance === null ||
       teamwork === null
@@ -128,50 +131,30 @@ export function ReviewForm({
     await saveValidatedReview(outputQuality, attendance, teamwork, trimmedComment);
   }
 
-  async function handleSaveAnyway() {
+  function handleSaveAnyway() {
+    const { outputQuality, attendance, teamwork } = scores;
     if (outputQuality === null || attendance === null || teamwork === null) {
       return;
     }
-    await saveValidatedReview(outputQuality, attendance, teamwork, comment.trim());
+    void saveValidatedReview(outputQuality, attendance, teamwork, comment.trim());
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      <ScoreSelector
-        label="Output quality"
-        value={outputQuality}
-        disabled={isSaving}
-        error={fieldErrors.outputQuality}
-        onChange={(score) => {
-          setOutputQuality(score);
-          setConsistencyWarning(null);
-          setFieldErrors((prev) => ({ ...prev, outputQuality: undefined }));
-        }}
-      />
-
-      <ScoreSelector
-        label="Attendance"
-        value={attendance}
-        disabled={isSaving}
-        error={fieldErrors.attendance}
-        onChange={(score) => {
-          setAttendance(score);
-          setConsistencyWarning(null);
-          setFieldErrors((prev) => ({ ...prev, attendance: undefined }));
-        }}
-      />
-
-      <ScoreSelector
-        label="Teamwork"
-        value={teamwork}
-        disabled={isSaving}
-        error={fieldErrors.teamwork}
-        onChange={(score) => {
-          setTeamwork(score);
-          setConsistencyWarning(null);
-          setFieldErrors((prev) => ({ ...prev, teamwork: undefined }));
-        }}
-      />
+      {SCORE_DIMENSIONS.map((dim) => (
+        <ScoreSelector
+          key={dim.key}
+          label={dim.label}
+          value={scores[dim.key]}
+          disabled={isSaving}
+          error={fieldErrors[dim.key]}
+          onChange={(score) => {
+            setScores((prev) => ({ ...prev, [dim.key]: score }));
+            setConsistencyWarning(null);
+            setFieldErrors((prev) => ({ ...prev, [dim.key]: undefined }));
+          }}
+        />
+      ))}
 
       <Textarea
         label="Comment"
@@ -196,9 +179,9 @@ export function ReviewForm({
 
       <FeedbackCoachPanel
         employeeName={employee.name}
-        outputQuality={outputQuality}
-        attendance={attendance}
-        teamwork={teamwork}
+        outputQuality={scores.outputQuality}
+        attendance={scores.attendance}
+        teamwork={scores.teamwork}
         comment={comment}
         isFormBusy={isSaving}
         onUseComment={(text) => {
@@ -209,34 +192,12 @@ export function ReviewForm({
       />
 
       {consistencyWarning ? (
-        <div
-          role="alert"
-          className="animate-fade-in space-y-3 rounded-lg border border-warn/40 bg-warn/10 p-3"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 shrink-0 text-warn" aria-hidden="true" />
-            <span className="text-sm font-medium text-fg">Score and comment check</span>
-            <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
-            <Badge variant="brand">AI</Badge>
-          </div>
-          <p className="text-sm text-fg">{consistencyWarning}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              disabled={isSaving}
-              onClick={() => setConsistencyWarning(null)}
-            >
-              Edit review
-            </Button>
-            <Button
-              variant="primary"
-              isLoading={isSaving}
-              onClick={handleSaveAnyway}
-            >
-              Save anyway
-            </Button>
-          </div>
-        </div>
+        <ConsistencyWarning
+          message={consistencyWarning}
+          isSaving={isSaving}
+          onEdit={() => setConsistencyWarning(null)}
+          onSaveAnyway={handleSaveAnyway}
+        />
       ) : null}
 
       {submitError ? (

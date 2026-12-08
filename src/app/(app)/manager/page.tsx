@@ -66,7 +66,7 @@ export default function ManagerPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20 md:pb-16">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <h1 className="text-xl font-semibold tracking-tight text-fg">
           Team reviews
