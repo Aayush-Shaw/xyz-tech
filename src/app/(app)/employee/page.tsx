@@ -1,19 +1,70 @@
 "use client";
 
+import { useCallback } from "react";
+
+import { AlertCircle, ClipboardList } from "lucide-react";
+
+import { ReviewTimeline } from "@/components/employee/ReviewTimeline";
+import { SummaryCard } from "@/components/employee/SummaryCard";
+import { TimelineSkeleton } from "@/components/employee/TimelineSkeleton";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { useLoad } from "@/hooks/useLoad";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { getReviewsForEmployee } from "@/lib/data/reviews";
 
 export default function EmployeePage() {
   const { user } = useAuth();
+  const userId = user?.id ?? null;
   const firstName = user?.name.split(" ")[0] ?? "there";
 
+  const loadReviews = useCallback(() => {
+    if (userId === null) {
+      return Promise.resolve([]);
+    }
+    return getReviewsForEmployee(userId);
+  }, [userId]);
+
+  const { data: reviews, isLoading, error, reload } = useLoad(loadReviews);
+  const latestReview = reviews?.[0] ?? null;
+
   return (
-    <div className="space-y-4 animate-fade-in">
+    <div className="space-y-6">
       <h1 className="text-xl font-semibold tracking-tight text-fg">
         Hi, {firstName}
       </h1>
-      <p className="text-sm text-muted">
-        Employee dashboard will be built in Phase 6.
-      </p>
+
+      {isLoading ? (
+        <TimelineSkeleton />
+      ) : error ? (
+        <EmptyState
+          icon={AlertCircle}
+          title="Couldn't load your reviews"
+          description="Something went wrong while loading your review history."
+          action={
+            <Button variant="secondary" onClick={reload}>
+              Try again
+            </Button>
+          }
+        />
+      ) : !reviews || reviews.length === 0 || !latestReview ? (
+        <EmptyState
+          icon={ClipboardList}
+          title="No reviews yet"
+          description="Your monthly performance check-ins will appear here once your manager submits your first review."
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 animate-fade-in md:grid-cols-[1fr_20rem] md:items-start">
+          <aside className="space-y-4 md:sticky md:top-20 md:col-start-2 md:row-start-1">
+            <SummaryCard latestReview={latestReview} />
+          </aside>
+
+          <section className="space-y-3 md:col-start-1 md:row-start-1">
+            <h2 className="text-sm font-medium text-fg">History</h2>
+            <ReviewTimeline reviews={reviews} />
+          </section>
+        </div>
+      )}
     </div>
   );
 }
