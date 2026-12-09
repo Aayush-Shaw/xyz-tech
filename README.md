@@ -47,3 +47,4 @@ npm run dev
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database](docs/DATABASE.md)
 - [Design System](docs/DESIGN.md)
+- [AI Implementation Note (PDF)](AI_Implementation_Note.pdf)
