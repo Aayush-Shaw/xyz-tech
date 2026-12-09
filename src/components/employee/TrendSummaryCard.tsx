@@ -105,7 +105,7 @@ export function TrendSummaryCard({ employeeId, employeeName, reviews }: Props) {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sparkles className="size-4 text-brand" aria-hidden="true" />
-          <span className="text-sm font-medium text-fg">Last 3 months</span>
+          <span className="text-sm font-medium text-fg">Performance trend</span>
           <Badge variant="brand">AI</Badge>
         </div>
         {cacheKey ? (

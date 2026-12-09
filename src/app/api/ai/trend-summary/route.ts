@@ -15,6 +15,7 @@ type ReviewSnippet = {
 
 type TrendPayload = {
   employeeName: string;
+  factsJson: string | null;
   reviews: ReviewSnippet[];
 };
 
@@ -32,6 +33,17 @@ function parseBody(raw: unknown): TrendPayload | null {
   }
   if (!Array.isArray(obj.reviews) || obj.reviews.length < 2 || obj.reviews.length > 3) {
     return null;
+  }
+
+  let factsJson: string | null = null;
+  if (obj.facts !== undefined) {
+    if (typeof obj.facts !== "object" || obj.facts === null || Array.isArray(obj.facts)) {
+      return null;
+    }
+    factsJson = JSON.stringify(obj.facts);
+    if (factsJson.length > 2000) {
+      return null;
+    }
   }
 
   const reviews: ReviewSnippet[] = [];
@@ -62,7 +74,7 @@ function parseBody(raw: unknown): TrendPayload | null {
     });
   }
 
-  return { employeeName: obj.employeeName.trim(), reviews };
+  return { employeeName: obj.employeeName.trim(), factsJson, reviews };
 }
 
 function validateResult(data: unknown): { summary: string } | null {
@@ -85,11 +97,16 @@ export async function POST(request: Request) {
     }
 
     const prompt = [
-      "You summarize monthly performance reviews for an employee in 2 to 3 plain, direct sentences.",
-      "Rules: Mention what improved, what dropped (if anything), and one clear area to focus on next. Speak in second person or refer to the employee by first name naturally. No emojis, no bullet points, no marketing language.",
+      "You write a short, factual performance summary of an employee's recent monthly reviews in 2 to 3 plain sentences.",
+      "Cover ONLY: what the employee worked on over these reviews, which dimensions improved, declined, or stayed steady, and their current overall standing.",
+      "STRICT RULE: Do NOT include coaching advice, action steps, goals, or recommendations for what to do next month. This is a factual overview only.",
+      "Do not invent facts or use emojis or bullet points.",
       `Employee: ${body.employeeName}`,
+      body.factsJson ? `Pre-computed score facts: ${body.factsJson}` : "",
       `Recent reviews (newest first, scores are 1 to 5): ${JSON.stringify(body.reviews)}`,
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     const result = await generateGeminiJson({
       prompt,

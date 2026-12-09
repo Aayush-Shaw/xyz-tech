@@ -23,3 +23,22 @@ export type Review = {
 };
 
 export type NewReview = Omit<Review, "id" | "createdAt">;
+
+export type GrowthPriority = "high" | "medium" | "maintain";
+
+export type GrowthFocusArea = {
+  dimension: "Output quality" | "Attendance" | "Teamwork" | "Consistency";
+  priority: GrowthPriority;
+  evidence: string;
+  goal: string;
+  actions: string[];
+  successMeasure: string;
+};
+
+export type GrowthPlan = {
+  overallGoal: string;
+  strength: string;
+  focusAreas: GrowthFocusArea[];
+  nextStep: string;
+  isLimitedHistory: boolean;
+};

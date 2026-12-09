@@ -5,7 +5,7 @@ export function TimelineSkeleton() {
   return (
     <div
       aria-busy="true"
-      className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_20rem] md:items-start"
+      className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_21rem] md:items-start lg:grid-cols-[1fr_24rem]"
     >
       <aside className="space-y-4 md:col-start-2 md:row-start-1">
         <Card className="space-y-4">
@@ -20,7 +20,14 @@ export function TimelineSkeleton() {
           </div>
         </Card>
         <Card className="space-y-3 border-brand/20">
-          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-36 w-full" />
+          <Skeleton className="h-14 w-full" />
+        </Card>
+        <Card className="space-y-3 border-brand/20">
+          <Skeleton className="h-4 w-36" />
           <div className="space-y-2">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-11/12" />
@@ -45,7 +52,7 @@ export function TimelineSkeleton() {
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-full" />
                 </div>
-                <div className="border-t border-line pt-3 space-y-1.5">
+                <div className="space-y-1.5 border-t border-line pt-3">
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-2/3" />
                 </div>

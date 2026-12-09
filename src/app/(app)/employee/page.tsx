@@ -4,6 +4,7 @@ import { useCallback } from "react";
 
 import { AlertCircle, ClipboardList } from "lucide-react";
 
+import { GrowthPlanCard } from "@/components/employee/GrowthPlanCard";
 import { ReviewTimeline } from "@/components/employee/ReviewTimeline";
 import { SummaryCard } from "@/components/employee/SummaryCard";
 import { TimelineSkeleton } from "@/components/employee/TimelineSkeleton";
@@ -48,17 +49,22 @@ export default function EmployeePage() {
             </Button>
           }
         />
-      ) : !reviews || reviews.length === 0 || !latestReview ? (
+      ) : !reviews || !user ? (
         <EmptyState
           icon={ClipboardList}
           title="No reviews yet"
           description="Your monthly performance check-ins will appear here once your manager submits your first review."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 animate-fade-in md:grid-cols-[1fr_20rem] md:items-start">
-          <aside className="space-y-4 md:sticky md:top-20 md:col-start-2 md:row-start-1">
-            <SummaryCard latestReview={latestReview} />
-            {user ? (
+        <div className="grid grid-cols-1 gap-6 animate-fade-in md:grid-cols-[1fr_21rem] md:items-start lg:grid-cols-[1fr_24rem]">
+          <aside className="space-y-4 md:col-start-2 md:row-start-1">
+            {latestReview ? <SummaryCard latestReview={latestReview} /> : null}
+            <GrowthPlanCard
+              employeeId={user.id}
+              employeeName={user.name}
+              reviews={reviews}
+            />
+            {latestReview ? (
               <TrendSummaryCard
                 employeeId={user.id}
                 employeeName={user.name}
@@ -69,7 +75,15 @@ export default function EmployeePage() {
 
           <section className="space-y-3 md:col-start-1 md:row-start-1">
             <h2 className="text-sm font-medium text-fg">History</h2>
-            <ReviewTimeline reviews={reviews} />
+            {reviews.length === 0 ? (
+              <EmptyState
+                icon={ClipboardList}
+                title="No reviews yet"
+                description="Your monthly performance check-ins will appear here once your manager submits your first review."
+              />
+            ) : (
+              <ReviewTimeline reviews={reviews} />
+            )}
           </section>
         </div>
       )}
