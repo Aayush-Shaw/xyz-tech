@@ -1,27 +1,34 @@
-import { errorResponse, generateGeminiJson } from "@/lib/ai/gemini";
+import { errorResponse, generateGeminiJson, readJsonBody } from "@/lib/ai/gemini";
 
 type HrPayload = {
   question: string;
-  facts: Record<string, unknown>;
+  factsJson: string;
 };
 
 function parseBody(raw: unknown): HrPayload | null {
-  if (typeof raw !== "object" || raw === null) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return null;
   }
   const obj = raw as Record<string, unknown>;
   if (
     typeof obj.question !== "string" ||
     !obj.question.trim() ||
+    obj.question.trim().length > 500 ||
     typeof obj.facts !== "object" ||
-    obj.facts === null
+    obj.facts === null ||
+    Array.isArray(obj.facts)
   ) {
     return null;
   }
 
+  const factsJson = JSON.stringify(obj.facts);
+  if (factsJson.length > 24_000) {
+    return null;
+  }
+
   return {
-    question: obj.question.trim().slice(0, 500),
-    facts: obj.facts as Record<string, unknown>,
+    question: obj.question.trim(),
+    factsJson,
   };
 }
 
@@ -37,26 +44,20 @@ function validateResult(data: unknown): { answer: string } | null {
 }
 
 export async function POST(request: Request) {
-  let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
+    const rawBody = await readJsonBody(request, 32_768);
+    const body = parseBody(rawBody);
+    if (!body) {
+      return Response.json({ error: "Invalid request payload." }, { status: 400 });
+    }
 
-  const body = parseBody(rawBody);
-  if (!body) {
-    return Response.json({ error: "Invalid request payload." }, { status: 400 });
-  }
+    const prompt = [
+      "You are an HR assistant helping a manager review monthly team check-ins.",
+      "Rules: Answer the manager's question using ONLY the pre-computed facts below. Do not recount, filter differently, or invent names or numbers. Keep the reply concise (1 to 4 plain sentences) with no emojis or markdown headers.",
+      `Manager question: ${body.question}`,
+      `Pre-computed team facts: ${body.factsJson}`,
+    ].join("\n");
 
-  const prompt = [
-    "You are an HR assistant helping a manager review monthly team check-ins.",
-    "Rules: Answer the manager's question using ONLY the pre-computed facts below. Do not recount, filter differently, or invent names or numbers. Keep the reply concise (1 to 4 plain sentences) with no emojis or markdown headers.",
-    `Manager question: ${body.question}`,
-    `Pre-computed team facts: ${JSON.stringify(body.facts)}`,
-  ].join("\n");
-
-  try {
     const result = await generateGeminiJson({
       prompt,
       schema: {

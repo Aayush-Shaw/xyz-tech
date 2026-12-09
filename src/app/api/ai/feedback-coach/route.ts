@@ -1,4 +1,9 @@
-import { errorResponse, generateGeminiJson } from "@/lib/ai/gemini";
+import {
+  errorResponse,
+  generateGeminiJson,
+  isScoreNumber,
+  readJsonBody,
+} from "@/lib/ai/gemini";
 
 type CoachPayload = {
   employeeName: string;
@@ -9,25 +14,24 @@ type CoachPayload = {
 };
 
 function isOptionalScore(value: unknown): value is number | null {
-  return (
-    value === null ||
-    (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5)
-  );
+  return value === null || isScoreNumber(value);
 }
 
 function parseBody(raw: unknown): CoachPayload | null {
-  if (typeof raw !== "object" || raw === null) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return null;
   }
   const obj = raw as Record<string, unknown>;
   if (
     typeof obj.employeeName !== "string" ||
     !obj.employeeName.trim() ||
+    obj.employeeName.trim().length > 100 ||
     !isOptionalScore(obj.outputQuality) ||
     !isOptionalScore(obj.attendance) ||
     !isOptionalScore(obj.teamwork) ||
     typeof obj.comment !== "string" ||
-    obj.comment.trim().length < 10
+    obj.comment.trim().length < 10 ||
+    obj.comment.length > 1000
   ) {
     return null;
   }
@@ -64,28 +68,22 @@ function validateResult(data: unknown): { improved: string; tips: string[] } | n
 }
 
 export async function POST(request: Request) {
-  let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
+    const rawBody = await readJsonBody(request, 16_384);
+    const body = parseBody(rawBody);
+    if (!body) {
+      return Response.json({ error: "Invalid request payload." }, { status: 400 });
+    }
 
-  const body = parseBody(rawBody);
-  if (!body) {
-    return Response.json({ error: "Invalid request payload." }, { status: 400 });
-  }
+    const prompt = [
+      "You are a practical feedback coach helping a manager write clearer monthly performance comments.",
+      "Rewrite the manager's draft comment so it sounds like a real, thoughtful manager: specific, grounded in their draft and scores, 1 to 3 sentences, under 450 characters. Do not invent fake project names.",
+      "Also provide up to 3 short coaching tips (one short sentence each) on how to make the comment even more concrete.",
+      `Employee: ${body.employeeName}`,
+      `Scores (1-5, null if not selected yet): Output quality=${body.outputQuality}, Attendance=${body.attendance}, Teamwork=${body.teamwork}`,
+      `Draft comment: ${body.comment}`,
+    ].join("\n");
 
-  const prompt = [
-    "You are a practical feedback coach helping a manager write clearer monthly performance comments.",
-    "Rewrite the manager's draft comment so it sounds like a real, thoughtful manager: specific, grounded in their draft and scores, 1 to 3 sentences, under 450 characters. Do not invent fake project names.",
-    "Also provide up to 3 short coaching tips (one short sentence each) on how to make the comment even more concrete.",
-    `Employee: ${body.employeeName}`,
-    `Scores (1-5, null if not selected yet): Output quality=${body.outputQuality}, Attendance=${body.attendance}, Teamwork=${body.teamwork}`,
-    `Draft comment: ${body.comment}`,
-  ].join("\n");
-
-  try {
     const result = await generateGeminiJson({
       prompt,
       schema: {

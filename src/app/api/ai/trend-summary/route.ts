@@ -1,4 +1,9 @@
-import { errorResponse, generateGeminiJson } from "@/lib/ai/gemini";
+import {
+  errorResponse,
+  generateGeminiJson,
+  isScoreNumber,
+  readJsonBody,
+} from "@/lib/ai/gemini";
 
 type ReviewSnippet = {
   month: string;
@@ -13,16 +18,16 @@ type TrendPayload = {
   reviews: ReviewSnippet[];
 };
 
-function isScoreNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5;
-}
-
 function parseBody(raw: unknown): TrendPayload | null {
-  if (typeof raw !== "object" || raw === null) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return null;
   }
   const obj = raw as Record<string, unknown>;
-  if (typeof obj.employeeName !== "string" || !obj.employeeName.trim()) {
+  if (
+    typeof obj.employeeName !== "string" ||
+    !obj.employeeName.trim() ||
+    obj.employeeName.trim().length > 100
+  ) {
     return null;
   }
   if (!Array.isArray(obj.reviews) || obj.reviews.length < 2 || obj.reviews.length > 3) {
@@ -31,25 +36,29 @@ function parseBody(raw: unknown): TrendPayload | null {
 
   const reviews: ReviewSnippet[] = [];
   for (const item of obj.reviews) {
-    if (typeof item !== "object" || item === null) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
       return null;
     }
     const r = item as Record<string, unknown>;
     if (
       typeof r.month !== "string" ||
+      !r.month.trim() ||
+      r.month.trim().length > 40 ||
       !isScoreNumber(r.outputQuality) ||
       !isScoreNumber(r.attendance) ||
       !isScoreNumber(r.teamwork) ||
-      typeof r.comment !== "string"
+      typeof r.comment !== "string" ||
+      r.comment.trim().length === 0 ||
+      r.comment.length > 1000
     ) {
       return null;
     }
     reviews.push({
-      month: r.month,
+      month: r.month.trim(),
       outputQuality: r.outputQuality,
       attendance: r.attendance,
       teamwork: r.teamwork,
-      comment: r.comment,
+      comment: r.comment.trim(),
     });
   }
 
@@ -68,26 +77,20 @@ function validateResult(data: unknown): { summary: string } | null {
 }
 
 export async function POST(request: Request) {
-  let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
+    const rawBody = await readJsonBody(request, 16_384);
+    const body = parseBody(rawBody);
+    if (!body) {
+      return Response.json({ error: "Invalid request payload." }, { status: 400 });
+    }
 
-  const body = parseBody(rawBody);
-  if (!body) {
-    return Response.json({ error: "Invalid request payload." }, { status: 400 });
-  }
+    const prompt = [
+      "You summarize monthly performance reviews for an employee in 2 to 3 plain, direct sentences.",
+      "Rules: Mention what improved, what dropped (if anything), and one clear area to focus on next. Speak in second person or refer to the employee by first name naturally. No emojis, no bullet points, no marketing language.",
+      `Employee: ${body.employeeName}`,
+      `Recent reviews (newest first, scores are 1 to 5): ${JSON.stringify(body.reviews)}`,
+    ].join("\n");
 
-  const prompt = [
-    "You summarize monthly performance reviews for an employee in 2 to 3 plain, direct sentences.",
-    "Rules: Mention what improved, what dropped (if anything), and one clear area to focus on next. Speak in second person or refer to the employee by first name naturally. No emojis, no bullet points, no marketing language.",
-    `Employee: ${body.employeeName}`,
-    `Recent reviews (newest first, scores are 1 to 5): ${JSON.stringify(body.reviews)}`,
-  ].join("\n");
-
-  try {
     const result = await generateGeminiJson({
       prompt,
       schema: {

@@ -1,12 +1,33 @@
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_TIMEOUT_MS = 15_000;
 
-export class GeminiApiError extends Error {
+class GeminiApiError extends Error {
   status: number;
 
   constructor(status: number, message: string) {
     super(message);
     this.name = "GeminiApiError";
     this.status = status;
+  }
+}
+
+export function isScoreNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5;
+}
+
+export async function readJsonBody(
+  request: Request,
+  maxBytes: number = 16_384,
+): Promise<unknown> {
+  const rawText = await request.text();
+  if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+    throw new GeminiApiError(413, "Request payload is too large.");
+  }
+
+  try {
+    return JSON.parse(rawText) as unknown;
+  } catch {
+    throw new GeminiApiError(400, "Invalid JSON body.");
   }
 }
 
@@ -50,25 +71,31 @@ export async function generateGeminiJson<T>(options: {
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [{ text: options.prompt }],
-        },
-      ],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: options.schema,
-        temperature: 0.3,
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
       },
-    }),
-  });
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [{ text: options.prompt }],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: options.schema,
+          temperature: 0.3,
+        },
+      }),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+    });
+  } catch {
+    throw new GeminiApiError(502, "Couldn't generate this. Try again.");
+  }
 
   if (!response.ok) {
     if (response.status === 429) {
@@ -77,7 +104,13 @@ export async function generateGeminiJson<T>(options: {
     throw new GeminiApiError(502, "Couldn't generate this. Try again.");
   }
 
-  const payload: unknown = await response.json();
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new GeminiApiError(502, "Couldn't generate this. Try again.");
+  }
+
   const rawText = extractCandidateText(payload);
   if (!rawText) {
     throw new GeminiApiError(502, "Couldn't generate this. Try again.");
