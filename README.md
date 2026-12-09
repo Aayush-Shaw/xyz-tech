@@ -1,23 +1,49 @@
-<div align="center">
+# XYZ People
 
-# ✦ XYZ People
+XYZ People is an internal monthly performance check-in application built for XYZ Tech as part of the Crystal Group assignment. Managers evaluate employees each month across key work dimensions and share written feedback, while employees review their score history and receive AI-assisted development guidance in one place.
 
-*Performance check-ins for XYZ Tech*
+## Key Features
 
-![Status](https://img.shields.io/badge/STATUS-UNDER%20DEVELOPMENT-f59e0b?style=for-the-badge)
-![Coming Soon](https://img.shields.io/badge/COMING-SOON-3ecf8e?style=for-the-badge)
+**Performance Management**
+- Monthly employee performance reviews (one review per employee per month).
+- Three rating categories (`1–5` scale): Output Quality, Attendance, and Teamwork, paired with written manager comments.
+- Role-based dashboards for managers (`/manager`) and employees (`/employee`).
+- Chronological monthly score summary and feedback timeline for each employee.
 
-</div>
+**AI-Powered Features**
+1. **AI Trend Summary** – summarizes an employee's recent performance across the last three months.
+2. **AI Feedback Coach** – helps managers turn short notes into clear, constructive feedback.
+3. **AI Consistency Checker** – detects possible mismatches between numeric ratings and written comments.
+4. **AI HR Assistant** – answers manager questions about team review status, low scores, and score trends.
+5. **Personalized Growth Plan** – provides individual improvement goals, daily action steps, and progress measures.
 
-<br />
+## Tech Stack
 
-> [!WARNING]
-> **🚧 Under Development — Coming Soon**
->
-> This project is currently under active development. Check back soon for updates.
+Next.js 16, React 19, TypeScript 5, Tailwind CSS 4, Supabase (PostgreSQL), Google Gemini API, Motion, Lucide React, and Radix Dialog.
 
-<br />
+## Demo Credentials
 
-<div align="center">
-  <sub>Crafted for <strong>XYZ Tech</strong></sub>
-</div>
+- **Manager (Ravi Sharma):** username `ravi`, password `manager123`
+- **Employee (Priya Nair):** username `priya`, password `emp123`
+
+## Getting Started
+
+```bash
+git clone <repository-url>
+cd xyz-tech
+npm install
+```
+
+Copy `.env.example` to `.env.local` and fill in your values for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GEMINI_API_KEY`, and optionally `GEMINI_MODEL`. Then start the development server:
+
+```bash
+npm run dev
+```
+
+## Documentation
+
+- [Requirements](docs/REQUIREMENTS.md)
+- [AI Features](docs/AI_FEATURES.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database](docs/DATABASE.md)
+- [Design System](docs/DESIGN.md)
