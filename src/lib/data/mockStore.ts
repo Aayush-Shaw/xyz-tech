@@ -2,7 +2,7 @@ import { seedReviews } from "@/data/seedReviews";
 import { DuplicateReviewError } from "@/lib/data/errors";
 import type { NewReview, Review } from "@/types";
 
-const STORAGE_KEY = "xyz-people-mock-reviews";
+const STORAGE_KEY = "xyz-people-mock-reviews-v2";
 
 let cachedReviews: Review[] | null = null;
 

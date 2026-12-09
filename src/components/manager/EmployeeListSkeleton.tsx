@@ -6,10 +6,10 @@ export function EmployeeListSkeleton() {
       aria-busy="true"
       className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3"
     >
-      {Array.from({ length: 9 }).map((_, index) => (
+      {Array.from({ length: 8 }).map((_, index) => (
         <div
           key={index}
-          className="flex min-h-[62px] items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3"
+          className="flex min-h-15.5 items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3"
         >
           <div className="flex items-center gap-3">
             <Skeleton className="size-9 rounded-full" />

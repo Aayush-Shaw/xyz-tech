@@ -11,6 +11,17 @@ export const users: User[] = [
   { id: 8, name: "Ananya Das", username: "ananya", password: "emp123", role: "employee" },
   { id: 9, name: "Vikram Singh", username: "vikram", password: "emp123", role: "employee" },
   { id: 10, name: "Meera Joshi", username: "meera", password: "emp123", role: "employee" },
+  { id: 11, name: "Arjun Reddy", username: "arjun", password: "emp123", role: "employee" },
+  { id: 12, name: "Pooja Patel", username: "pooja", password: "emp123", role: "employee" },
+  { id: 13, name: "Nikhil Bansal", username: "nikhil", password: "emp123", role: "employee" },
+  { id: 14, name: "Kavya Menon", username: "kavya", password: "emp123", role: "employee" },
+  { id: 15, name: "Saurabh Kulkarni", username: "saurabh", password: "emp123", role: "employee" },
+  { id: 16, name: "Ishita Banerjee", username: "ishita", password: "emp123", role: "employee" },
+  { id: 17, name: "Harsh Agarwal", username: "harsh", password: "emp123", role: "employee" },
+  { id: 18, name: "Neha Kapoor", username: "neha", password: "emp123", role: "employee" },
+  { id: 19, name: "Aditya Chauhan", username: "aditya", password: "emp123", role: "employee" },
+  { id: 20, name: "Tanvi Deshmukh", username: "tanvi", password: "emp123", role: "employee" },
+  { id: 21, name: "Siddharth Malhotra", username: "siddharth", password: "emp123", role: "employee" },
 ];
 
 export function getEmployees(): User[] {
