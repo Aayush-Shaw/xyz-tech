@@ -1,0 +1,109 @@
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+export class GeminiApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "GeminiApiError";
+    this.status = status;
+  }
+}
+
+function extractCandidateText(payload: unknown): string | null {
+  if (typeof payload !== "object" || payload === null || !("candidates" in payload)) {
+    return null;
+  }
+  const { candidates } = payload;
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    return null;
+  }
+  const first: unknown = candidates[0];
+  if (typeof first !== "object" || first === null || !("content" in first)) {
+    return null;
+  }
+  const { content } = first;
+  if (typeof content !== "object" || content === null || !("parts" in content)) {
+    return null;
+  }
+  const { parts } = content;
+  if (!Array.isArray(parts) || parts.length === 0) {
+    return null;
+  }
+  const part: unknown = parts[0];
+  if (typeof part !== "object" || part === null || !("text" in part)) {
+    return null;
+  }
+  return typeof part.text === "string" ? part.text : null;
+}
+
+export async function generateGeminiJson<T>(options: {
+  prompt: string;
+  schema: Record<string, unknown>;
+  validate: (data: unknown) => T | null;
+}): Promise<T> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new GeminiApiError(500, "AI service is not configured.");
+  }
+
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [{ text: options.prompt }],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: options.schema,
+        temperature: 0.3,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    if (response.status === 429) {
+      throw new GeminiApiError(429, "Rate limit reached. Try again shortly.");
+    }
+    throw new GeminiApiError(502, "Couldn't generate this. Try again.");
+  }
+
+  const payload: unknown = await response.json();
+  const rawText = extractCandidateText(payload);
+  if (!rawText) {
+    throw new GeminiApiError(502, "Couldn't generate this. Try again.");
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new GeminiApiError(502, "Couldn't generate this. Try again.");
+  }
+
+  const validated = options.validate(parsed);
+  if (validated === null) {
+    throw new GeminiApiError(502, "Couldn't generate this. Try again.");
+  }
+
+  return validated;
+}
+
+export function errorResponse(err: unknown): Response {
+  if (err instanceof GeminiApiError) {
+    return Response.json({ error: err.message }, { status: err.status });
+  }
+  return Response.json(
+    { error: "Couldn't generate this. Try again." },
+    { status: 500 },
+  );
+}

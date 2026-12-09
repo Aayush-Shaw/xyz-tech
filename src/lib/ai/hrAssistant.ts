@@ -1,4 +1,4 @@
-import { withMinDelay } from "@/lib/delay";
+import { postAiJson } from "@/lib/ai/fetchAi";
 import { formatMonth } from "@/lib/months";
 import { averageScore } from "@/lib/scores";
 import type { Review, User } from "@/types";
@@ -9,104 +9,131 @@ export type HrContext = {
   month: string;
 };
 
-function compareOldestFirst(a: Review, b: Review): number {
-  return a.reviewMonth.localeCompare(b.reviewMonth);
+function validateResponse(data: unknown): string | null {
+  if (typeof data !== "object" || data === null || !("answer" in data)) {
+    return null;
+  }
+  const { answer } = data;
+  return typeof answer === "string" && answer.trim().length > 0
+    ? answer.trim()
+    : null;
+}
+
+function computeHrFacts(context: HrContext) {
+  const monthReviews = context.reviews.filter(
+    (review) => review.reviewMonth === context.month,
+  );
+  const reviewedIds = new Set(monthReviews.map((review) => review.employeeId));
+
+  const pendingNames = context.employees
+    .filter((emp) => !reviewedIds.has(emp.id))
+    .map((emp) => emp.name);
+
+  const reviewedNames = context.employees
+    .filter((emp) => reviewedIds.has(emp.id))
+    .map((emp) => emp.name);
+
+  const employeeSummaries = context.employees.map((emp) => {
+    const empReviews = context.reviews
+      .filter((review) => review.employeeId === emp.id)
+      .sort((a, b) => a.reviewMonth.localeCompare(b.reviewMonth));
+
+    const earliest = empReviews[0];
+    const latest = empReviews[empReviews.length - 1];
+    const earliestAvg = earliest ? averageScore(earliest) : null;
+    const latestAvg = latest ? averageScore(latest) : null;
+    const delta =
+      earliestAvg !== null && latestAvg !== null && empReviews.length >= 2
+        ? Math.round((latestAvg - earliestAvg) * 10) / 10
+        : null;
+
+    return {
+      name: emp.name,
+      reviewCount: empReviews.length,
+      reviewedInSelectedMonth: reviewedIds.has(emp.id),
+      latestMonth: latest ? formatMonth(latest.reviewMonth) : null,
+      latestAverage: latestAvg,
+      earliestAverage: earliestAvg,
+      scoreChange: delta,
+      latestScores: latest
+        ? {
+            outputQuality: latest.outputQuality,
+            attendance: latest.attendance,
+            teamwork: latest.teamwork,
+          }
+        : null,
+    };
+  });
+
+  const withLatest = employeeSummaries.filter(
+    (item): item is typeof item & { latestAverage: number; latestMonth: string } =>
+      item.latestAverage !== null && item.latestMonth !== null,
+  );
+
+  const lowestRecent = [...withLatest]
+    .sort((a, b) => a.latestAverage - b.latestAverage)
+    .slice(0, 5)
+    .map((item) => ({
+      name: item.name,
+      average: item.latestAverage,
+      month: item.latestMonth,
+    }));
+
+  const highestRecent = [...withLatest]
+    .sort((a, b) => b.latestAverage - a.latestAverage)
+    .slice(0, 5)
+    .map((item) => ({
+      name: item.name,
+      average: item.latestAverage,
+      month: item.latestMonth,
+    }));
+
+  const withDelta = employeeSummaries.filter(
+    (item): item is typeof item & { scoreChange: number } =>
+      item.scoreChange !== null,
+  );
+
+  const biggestImprovers = [...withDelta]
+    .filter((item) => item.scoreChange > 0)
+    .sort((a, b) => b.scoreChange - a.scoreChange)
+    .slice(0, 5)
+    .map((item) => ({
+      name: item.name,
+      from: item.earliestAverage,
+      to: item.latestAverage,
+      change: item.scoreChange,
+    }));
+
+  const declines = [...withDelta]
+    .filter((item) => item.scoreChange < 0)
+    .sort((a, b) => a.scoreChange - b.scoreChange)
+    .slice(0, 5)
+    .map((item) => ({
+      name: item.name,
+      from: item.earliestAverage,
+      to: item.latestAverage,
+      change: item.scoreChange,
+    }));
+
+  return {
+    selectedMonth: formatMonth(context.month),
+    totalEmployees: context.employees.length,
+    reviewedCount: reviewedNames.length,
+    pendingCount: pendingNames.length,
+    pendingNames,
+    reviewedNames,
+    lowestRecent,
+    highestRecent,
+    biggestImprovers,
+    declines,
+    employeeSummaries,
+  };
 }
 
 export async function askHrAssistant(
   question: string,
   context: HrContext,
 ): Promise<string> {
-  return withMinDelay(
-    Promise.resolve().then(() => {
-      const q = question.toLowerCase();
-      const monthLabel = formatMonth(context.month);
-      const monthReviews = context.reviews.filter(
-        (review) => review.reviewMonth === context.month,
-      );
-      const reviewedIds = new Set(monthReviews.map((review) => review.employeeId));
-      const pending = context.employees.filter((emp) => !reviewedIds.has(emp.id));
-
-      if (/pending|hasn't|hasnt|not reviewed|missing|left|remaining/.test(q)) {
-        if (pending.length === 0) {
-          return `Everyone on the team (${context.employees.length} of ${context.employees.length}) has already been reviewed for ${monthLabel}.`;
-        }
-        const names = pending.map((emp) => emp.name).join(", ");
-        return `${pending.length} of ${context.employees.length} employees are still pending for ${monthLabel}: ${names}.`;
-      }
-
-      if (/lowest|struggl|worst|low score|concern/.test(q)) {
-        const latestByEmployee = new Map<number, Review>();
-        for (const review of context.reviews) {
-          const existing = latestByEmployee.get(review.employeeId);
-          if (!existing || review.reviewMonth > existing.reviewMonth) {
-            latestByEmployee.set(review.employeeId, review);
-          }
-        }
-
-        const ranked = context.employees
-          .map((emp) => {
-            const latest = latestByEmployee.get(emp.id);
-            return latest ? { name: emp.name, avg: averageScore(latest), month: latest.reviewMonth } : null;
-          })
-          .filter((item): item is { name: string; avg: number; month: string } => item !== null)
-          .sort((a, b) => a.avg - b.avg);
-
-        const bottom = ranked.slice(0, 3);
-        if (bottom.length === 0) {
-          return "There are no submitted reviews yet to compare scores.";
-        }
-        const summary = bottom
-          .map((item) => `${item.name} (${item.avg.toFixed(1)} in ${formatMonth(item.month)})`)
-          .join(", ");
-        return `Lowest recent scores: ${summary}.`;
-      }
-
-      if (/improv|growth|progress|most/.test(q)) {
-        const improvements = context.employees
-          .map((emp) => {
-            const empReviews = context.reviews
-              .filter((r) => r.employeeId === emp.id)
-              .sort(compareOldestFirst);
-            const first = empReviews[0];
-            const last = empReviews[empReviews.length - 1];
-            if (!first || !last || empReviews.length < 2) {
-              return null;
-            }
-            const delta = Math.round((averageScore(last) - averageScore(first)) * 10) / 10;
-            return {
-              name: emp.name,
-              delta,
-              from: averageScore(first),
-              to: averageScore(last),
-            };
-          })
-          .filter((item): item is { name: string; delta: number; from: number; to: number } => item !== null)
-          .sort((a, b) => b.delta - a.delta);
-
-        const top = improvements[0];
-        if (!top || top.delta <= 0) {
-          return "No employee shows a multi-month score increase across available reviews yet.";
-        }
-        return `${top.name} improved the most, rising from ${top.from.toFixed(1)} to ${top.to.toFixed(1)} (+${top.delta.toFixed(1)}).`;
-      }
-
-      const mentionedEmployee = context.employees.find((emp) =>
-        q.includes((emp.name.split(" ")[0] ?? emp.name).toLowerCase()),
-      );
-      if (mentionedEmployee) {
-        const empReviews = context.reviews
-          .filter((r) => r.employeeId === mentionedEmployee.id)
-          .sort((a, b) => b.reviewMonth.localeCompare(a.reviewMonth));
-        const latest = empReviews[0];
-        if (!latest) {
-          return `${mentionedEmployee.name} has no submitted reviews yet.`;
-        }
-        return `${mentionedEmployee.name} has ${empReviews.length} review(s); latest is ${formatMonth(latest.reviewMonth)} at ${averageScore(latest).toFixed(1)} overall.`;
-      }
-
-      return `For ${monthLabel}, ${monthReviews.length} of ${context.employees.length} employees have been reviewed. Try asking who is pending, who has the lowest scores, or who improved the most.`;
-    }),
-    1400,
-  );
+  const facts = computeHrFacts(context);
+  return postAiJson("/api/ai/hr-assistant", { question, facts }, validateResponse);
 }

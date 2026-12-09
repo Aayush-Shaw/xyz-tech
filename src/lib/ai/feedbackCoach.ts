@@ -1,4 +1,4 @@
-import { withMinDelay } from "@/lib/delay";
+import { postAiJson } from "@/lib/ai/fetchAi";
 import type { Score } from "@/types";
 
 export type FeedbackCoachInput = {
@@ -14,54 +14,30 @@ export type FeedbackCoachResult = {
   tips: string[];
 };
 
+function validateResponse(data: unknown): FeedbackCoachResult | null {
+  if (typeof data !== "object" || data === null) {
+    return null;
+  }
+  const obj = data as Record<string, unknown>;
+  if (typeof obj.improved !== "string" || !obj.improved.trim()) {
+    return null;
+  }
+  if (!Array.isArray(obj.tips)) {
+    return null;
+  }
+  const tips = obj.tips
+    .filter((tip): tip is string => typeof tip === "string" && tip.trim().length > 0)
+    .map((tip) => tip.trim())
+    .slice(0, 3);
+
+  return {
+    improved: obj.improved.trim(),
+    tips,
+  };
+}
+
 export async function improveFeedback(
   input: FeedbackCoachInput,
 ): Promise<FeedbackCoachResult> {
-  return withMinDelay(
-    Promise.resolve().then(() => {
-      const firstName = input.employeeName.split(" ")[0] ?? input.employeeName;
-      const base = input.comment.trim().replace(/[.!?]+$/, "");
-      const tips: string[] = [];
-
-      const scoredEntries = [
-        { label: "output quality", score: input.outputQuality },
-        { label: "attendance", score: input.attendance },
-        { label: "teamwork", score: input.teamwork },
-      ].filter((item): item is { label: string; score: Score } => item.score !== null);
-
-      const lowAreas = scoredEntries.filter((item) => item.score <= 3);
-      const strongAreas = scoredEntries.filter((item) => item.score >= 4);
-
-      const firstLow = lowAreas[0];
-
-      if (base.length < 45) {
-        tips.push("Mention one concrete task or sprint outcome from this month.");
-      }
-      if (firstLow) {
-        tips.push(`Explain what can raise ${firstLow.label} next month.`);
-      } else {
-        tips.push("Call out one habit worth keeping into the next sprint.");
-      }
-      if (!/next|month|focus|continue|goal/i.test(base)) {
-        tips.push("Close with a clear expectation for next month.");
-      }
-
-      const strengthClause =
-        strongAreas.length > 0
-          ? `, especially in ${strongAreas.map((a) => a.label).join(" and ")}`
-          : "";
-
-      const focusClause = firstLow
-        ? ` For next month, prioritize ${firstLow.label} by flagging blockers early and keeping handoffs predictable.`
-        : " Next month, keep building on this consistency by taking ownership of end-to-end delivery.";
-
-      const improved = `${firstName} showed solid follow-through this month (${base})${strengthClause}.${focusClause}`;
-
-      return {
-        improved: improved.slice(0, 500),
-        tips: tips.slice(0, 3),
-      };
-    }),
-    1300,
-  );
+  return postAiJson("/api/ai/feedback-coach", input, validateResponse);
 }
